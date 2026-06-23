@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>临时邮箱</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d1a;
+    color: #e0e0e0;
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 标题栏 */
+  #titlebar {
+    background: linear-gradient(135deg, #0f3460, #1a1a4e);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #1e3a6e;
+  }
+  #titlebar h1 { font-size: 15px; color: #fff; display: flex; align-items: center; gap: 8px; }
+  #alias-label { font-size: 11px; color: #88aadd; }
+
+  /* 邮箱地址区 */
+  #email-box {
+    background: #12122a;
+    padding: 12px 14px;
+    border-bottom: 1px solid #1e3a6e;
+  }
+  #email-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  #email-display {
+    flex: 1;
+    background: #0a0a1a;
+    border: 1px solid #1e5a3a;
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: #00ff88;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: all;
+    transition: border-color 0.2s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #email-display:hover { border-color: #00ff88; }
+  #email-display.copied { border-color: #00ff88; background: #0a1a12; }
+
+  .btn { border: none; border-radius: 6px; cursor: pointer; font-size: 12px; color: #fff; font-weight: 500; display: flex; align-items: center; gap: 4px; white-space: nowrap; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.85; }
+  .btn:active { opacity: 0.7; }
+  #btn-copy { padding: 8px 14px; background: #0f9d58; }
+  #btn-new  { padding: 8px 14px; background: #e94560; }
+  #custom-row { display: flex; gap: 8px; }
+  #custom-input {
+    flex: 1;
+    background: #0a0a1a;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: #ddd;
+    font-size: 12px;
+    outline: none;
+  }
+  #custom-input:focus { border-color: #4285f4; }
+  #btn-use { padding: 7px 14px; background: #4285f4; }
+
+  /* 操作栏 */
+  #actions {
+    padding: 8px 14px;
+    display: flex;
+    gap: 8px;
+    background: #0d0d20;
+    border-bottom: 1px solid #1e3a6e;
+    align-items: center;
+  }
+  #btn-refresh { padding: 7px 14px; background: #4285f4; }
+  #btn-getcode { padding: 7px 14px; background: #ff9800; }
+  #btn-clear   { padding: 7px 14px; background: #555; }
+  #auto-refresh-label {
+    display: flex; align-items: center; gap: 5px;
+    color: #aaa; font-size: 12px; margin-left: auto; cursor: pointer;
+  }
+  #auto-refresh-label input { cursor: pointer; }
+
+  /* 状态栏 */
+  #status-bar {
+    padding: 5px 14px;
+    font-size: 11px;
+    color: #888;
+    min-height: 22px;
+    background: #09091a;
+    border-bottom: 1px solid #1a1a3a;
+    transition: color 0.3s;
+  }
+  #status-bar.ok   { color: #00ff88; }
+  #status-bar.err  { color: #e94560; }
+  #status-bar.wait { color: #ff9800; }
+
+  /* 收件列表 */
+  #inbox { flex: 1; overflow-y: auto; padding: 8px; }
+  .empty {
+    text-align: center; color: #444; padding: 60px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .empty-icon { font-size: 40px; }
+
+  .mail-item {
+    background: #12122a;
+    border: 1px solid #1e2a4e;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .mail-item:hover { border-color: #4285f4; }
+  .mail-header {
+    padding: 10px 12px 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .mail-from { color: #88aadd; font-size: 11px; }
+  .mail-date { color: #555; font-size: 10px; white-space: nowrap; margin-left: 8px; }
+  .mail-subject { padding: 2px 12px 8px; color: #ddd; font-size: 12px; font-weight: 500; }
+  .mail-code { padding: 2px 12px 8px; }
+  .code-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #e94560, #c73250);
+    color: #fff;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .code-badge:hover { transform: scale(1.05); }
+  .code-badge:active { transform: scale(0.98); }
+  .mail-body {
+    padding: 6px 12px 8px;
+    color: #778;
+    font-size: 11px;
+    border-top: 1px solid #1e2a4e;
+    line-height: 1.6;
+    max-height: 100px;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .mail-body.expanded { max-height: none; }
+  .mail-actions {
+    padding: 4px 8px 8px;
+    display: flex;
+    gap: 6px;
+  }
+  .mail-act-btn {
+    padding: 3px 10px;
+    background: #1e2a4e;
+    border: none;
+    border-radius: 4px;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 11px;
+    transition: background 0.2s;
+  }
+  .mail-act-btn:hover { background: #2a3a6e; color: #fff; }
+  .mail-act-btn.del:hover { background: #e94560; }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #2a2a5a; border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3a3a7a; }
+
+  /* 复制提示 */
+  #copy-toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #00ff88;
+    color: #000;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 9999;
+  }
+  #copy-toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="titlebar">
+  <h1>📧 临时邮箱</h1>
+  <span id="alias-label"></span>
+</div>
+
+<div id="email-box">
+  <div id="email-row">
+    <div id="email-display" title="点击复制邮箱地址">— 点击「新建」生成邮箱 —</div>
+    <button class="btn" id="btn-copy">📋 复制</button>
+    <button class="btn" id="btn-new">🔄 新建</button>
+  </div>
+  <div id="custom-row">
+    <input id="custom-input" placeholder="自定义用户名（英文+数字）" maxlength="30" />
+    <button class="btn" id="btn-use">使用</button>
+  </div>
+</div>
+
+<div id="actions">
+  <button class="btn" id="btn-refresh">🔃 刷新</button>
+  <button class="btn" id="btn-getcode">🔑 等待验证码</button>
+  <button class="btn" id="btn-clear">🗑 清空</button>
+  <label id="auto-refresh-label">
+    <input type="checkbox" id="auto-refresh"> 自动刷新
+  </label>
+</div>
+
+<div id="status-bar">就绪</div>
+
+<div id="inbox">
+  <div class="empty">
+    <div class="empty-icon">📭</div>
+    <div>收件箱为空</div>
+  </div>
+</div>
+
+<div id="copy-toast">已复制</div>
+
+<script>
+  const { clipboard } = require('electron');
+  const https = require('https');
+
+  let currentMailbox = '';
+  let autoRefreshTimer = null;
+  let waitingCode = false;
+
+  // ===== GraphQL 请求 =====
+  function graphql(query) {
+    return new Promise((resolve, reject) => {
+      const body = JSON.stringify({ query });
+      const req = https.request({
+        hostname: 'api.maildrop.cc',
+        path: '/graphql',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+      }, res => {
+        let data = '';
+        res.on('data', c => data += c);
+        res.on('end', () => { try { resolve(JSON.parse(data)); } catch(e) { reject(e); } });
+      });
+      req.on('error', reject);
+      req.write(body);
+      req.end();
+    });
+  }
+
+  // ===== 工具函数 =====
+  function randomName() {
+    const c = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return Array.from({length: 10}, () => c[Math.floor(Math.random() * c.length)]).join('');
+  }
+
+  function extractCode(text) {
+    if (!text) return null;
+    const clean = text.replace(/<[^>]+>/g, ' ');
+    const patterns = [
+      /验证码[：:\s是为]*([0-9]{4,8})/,
+      /code[：:\s]+([0-9]{4,8})/i,
+      /\b([0-9]{6})\b/,
+      /\b([0-9]{4})\b/
+    ];
+    for (const p of patterns) {
+      const m = clean.match(p);
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function setStatus(msg, type = '') {
+    const el = document.getElementById('status-bar');
+    el.textContent = msg;
+    el.className = type;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('copy-toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function copyText(text) {
+    clipboard.writeText(text);
+    showToast('已复制: ' + text);
+  }
+
+  // ===== 核心功能 =====
+  async function setMailbox(name) {
+    currentMailbox = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!currentMailbox) return;
+    const address = currentMailbox + '@maildrop.cc';
+    document.getElementById('email-display').textContent = address;
+    setStatus('当前邮箱: ' + address, 'ok');
+    // 获取别名
+    try {
+      const res = await graphql(`query { altinbox(mailbox:"${currentMailbox}") }`);
+      const alias = res.data?.altinbox;
+      document.getElementById('alias-label').textContent = alias ? `别名: ${alias}@maildrop.cc` : '';
+    } catch(e) {}
+    await loadInbox();
+  }
+
+  async function loadInbox() {
+    if (!currentMailbox) { setStatus('请先创建邮箱', 'err'); return; }
+    setStatus('刷新中...', 'wait');
+    try {
+      const res = await graphql(`query { inbox(mailbox:"${currentMailbox}") { id subject date headerfrom } }`);
+      const msgs = res.data?.inbox || [];
+      renderInbox(msgs);
+      setStatus(msgs.length > 0 ? `共 ${msgs.length} 封邮件` : '收件箱为空', msgs.length > 0 ? 'ok' : '');
+      return msgs;
+    } catch(e) {
+      setStatus('刷新失败: ' + e.message, 'err');
+      return [];
+    }
+  }
+
+  function renderInbox(msgs) {
+    const box = document.getElementById('inbox');
+    if (msgs.length === 0) {
+      box.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><div>收件箱为空</div></div>';
+      return;
+    }
+    box.innerHTML = msgs.map(m => {
+      const code = extractCode(m.subject);
+      const date = m.date ? m.date.slice(0,16).replace('T',' ') : '';
+      return `
+        <div class="mail-item">
+          <div class="mail-header">
+            <span class="mail-from">${escHtml(m.headerfrom || '未知发件人')}</span>
+            <span class="mail-date">${date}</span>
+          </div>
+          <div class="mail-subject">${escHtml(m.subject || '(无主题)')}</div>
+          ${code ? `<div class="mail-code"><span class="code-badge" onclick="copyText('${code}')" title="点击复制验证码">🔑 ${code}</span></div>` : ''}
+          <div class="mail-body" id="body-${m.id}" onclick="toggleBody('${m.id}')">点击展开邮件内容...</div>
+          <div class="mail-actions">
+            <button class="mail-act-btn" onclick="loadMailBody('${m.id}')">📖 查看</button>
+            <button class="mail-act-btn del" onclick="deleteMail('${m.id}')">🗑 删除</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function loadMailBody(id) {
+    if (!currentMailbox) return;
+    setStatus('加载邮件内容...', 'wait');
+    try {
+      const res = await graphql(`query { message(mailbox:"${currentMailbox}", id:"${id}") { subject html data } }`);
+      const msg = res.data?.message;
+      const content = (msg?.html || msg?.data || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g,' ').trim();
+      const el = document.getElementById('body-' + id);
+      if (el) { el.textContent = content || '(内容为空)'; el.classList.add('expanded'); }
+      const code = extractCode(msg?.html || msg?.data);
+      if (code) {
+        setStatus('✅ 验证码: ' + code + ' (已自动复制)', 'ok');
+        copyText(code);
+      } else {
+        setStatus('邮件已加载', 'ok');
+      }
+    } catch(e) {
+      setStatus('读取失败: ' + e.message, 'err');
+    }
+  }
+
+  function toggleBody(id) {
+    const el = document.getElementById('body-' + id);
+    if (el) el.classList.toggle('expanded');
+  }
+
+  async function deleteMail(id) {
+    if (!currentMailbox) return;
+    try {
+      await graphql(`mutation { delete(mailbox:"${currentMailbox}", id:"${id}") }`);
+      await loadInbox();
+      setStatus('邮件已删除', 'ok');
+    } catch(e) {
+      setStatus('删除失败: ' + e.message, 'err');
+    }
+  }
+
+  async function waitForCode() {
+    if (!currentMailbox) { setStatus('请先创建邮箱', 'err'); return; }
+    if (waitingCode) {
+      waitingCode = false;
+      document.getElementById('btn-getcode').textContent = '🔑 等待验证码';
+      setStatus('已取消等待', '');
+      return;
+    }
+    waitingCode = true;
+    document.getElementById('btn-getcode').textContent = '⏹ 停止等待';
+    setStatus('⏳ 等待新邮件（最多60秒）...', 'wait');
+
+    const startMsgs = await loadInbox();
+    const startCount = startMsgs ? startMsgs.length : 0;
+
+    for (let i = 0; i < 12 && waitingCode; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      try {
+        const res = await graphql(`query { inbox(mailbox:"${currentMailbox}") { id subject date headerfrom } }`);
+        const msgs = res.data?.inbox || [];
+        if (msgs.length > startCount) {
+          renderInbox(msgs);
+          const newest = msgs[0];
+          const msgRes = await graphql(`query { message(mailbox:"${currentMailbox}", id:"${newest.id}") { html data } }`);
+          const content = msgRes.data?.message?.html || msgRes.data?.message?.data || '';
+          const code = extractCode(content) || extractCode(newest.subject);
+          if (code) {
+            setStatus('✅ 验证码: ' + code, 'ok');
+            copyText(code);
+          } else {
+            setStatus('📨 收到新邮件，未提取到验证码', 'wait');
+          }
+          waitingCode = false;
+          document.getElementById('btn-getcode').textContent = '🔑 等待验证码';
+          return;
+        }
+        setStatus(`⏳ 等待中... ${(i+1)*5}秒/${60}秒`, 'wait');
+      } catch(e) {}
+    }
+
+    waitingCode = false;
+    document.getElementById('btn-getcode').textContent = '🔑 等待验证码';
+    if (waitingCode === false) setStatus('⏰ 超时，未收到新邮件', 'err');
+  }
+
+  // ===== 事件绑定 =====
+  document.getElementById('btn-new').onclick = () => setMailbox(randomName());
+
+  document.getElementById('btn-copy').onclick = () => {
+    if (!currentMailbox) { setStatus('请先生成邮箱', 'err'); return; }
+    copyText(currentMailbox + '@maildrop.cc');
+  };
+
+  document.getElementById('email-display').onclick = () => {
+    if (currentMailbox) copyText(currentMailbox + '@maildrop.cc');
+  };
+
+  document.getElementById('btn-use').onclick = () => {
+    const v = document.getElementById('custom-input').value.trim();
+    if (v) { setMailbox(v); document.getElementById('custom-input').value = ''; }
+  };
+
+  document.getElementById('custom-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-use').click();
+  });
+
+  document.getElementById('btn-refresh').onclick = loadInbox;
+  document.getElementById('btn-getcode').onclick = waitForCode;
+
+  document.getElementById('btn-clear').onclick = async () => {
+    if (!currentMailbox) return;
+    setStatus('清空中...', 'wait');
+    try {
+      const res = await graphql(`query { inbox(mailbox:"${currentMailbox}") { id } }`);
+      const ids = res.data?.inbox?.map(m => m.id) || [];
+      for (const id of ids) {
+        await graphql(`mutation { delete(mailbox:"${currentMailbox}", id:"${id}") }`);
+      }
+      await loadInbox();
+      setStatus(`已清空 ${ids.length} 封邮件`, 'ok');
+    } catch(e) {
+      setStatus('清空失败: ' + e.message, 'err');
+    }
+  };
+
+  document.getElementById('auto-refresh').onchange = (e) => {
+    if (e.target.checked) {
+      autoRefreshTimer = setInterval(loadInbox, 10000);
+      setStatus('自动刷新已开启（每10秒）', 'ok');
+    } else {
+      clearInterval(autoRefreshTimer);
+      setStatus('自动刷新已关闭', '');
+    }
+  };
+
+  // 初始化：自动生成邮箱
+  setMailbox(randomName());
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "temp-email-app",
+  "version": "1.0.0",
+  "description": "临时邮箱 - 基于 Maildrop API",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^31.0.0"
+  }
+}
